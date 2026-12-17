@@ -25,7 +25,9 @@ body {
   border-radius: 12px;
 }
 
-#hud h2 { margin: 0 0 10px; }
+#hud h2 {
+  margin: 0 0 10px;
+}
 
 #controls {
   position: absolute;
@@ -50,6 +52,11 @@ button {
 
 button:active {
   background: #4c1d95;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
 }
 
 #drop {
@@ -87,6 +94,7 @@ button:active {
   border: none;
   font-size: 16px;
 }
+
 </style>
 </head>
 
@@ -96,184 +104,290 @@ button:active {
   <div id="setupBox">
     <h1>🛸 UFO Catcher</h1>
     <p>Enter your player name</p>
-    <input id="playerName" placeholder="Your name" maxlength="20">
+
+    <input
+      id="playerName"
+      placeholder="Your name"
+      maxlength="20"
+    >
+
     <br><br>
+
     <button id="start">START GAME</button>
   </div>
 </div>
 
 <div id="hud">
   <h2>🛸 UFO Catcher</h2>
+
   <div>Player: <span id="player">Player</span></div>
   <div>⏱ Time: <span id="timer">15</span>s</div>
   <div>🏆 Score: <span id="score">0</span></div>
+
   <p id="message">Move the claw and catch a prize!</p>
 </div>
 
 <div id="controls">
+
   <div>
     <button data-move="up">▲</button>
   </div>
+
   <div>
     <button data-move="left">◀</button>
     <button id="drop">⬇ DROP</button>
     <button data-move="right">▶</button>
   </div>
+
   <div>
     <button data-move="down">▼</button>
   </div>
+
 </div>
 
 <script type="module">
+
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
+// =================================
+// 1. SCENE AND CAMERA
+// =================================
+
 const scene = new THREE.Scene();
+
 scene.background = new THREE.Color(0x182448);
 
 const camera = new THREE.PerspectiveCamera(
-  45, window.innerWidth / window.innerHeight, 0.1, 100
+  45,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
 );
+
 camera.position.set(10, 9, 13);
 camera.lookAt(0, 3, 0);
 
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(
+  window.innerWidth,
+  window.innerHeight
+);
+
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio, 2)
+);
+
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x555577,2));
+// =================================
+// 2. LIGHTING
+// =================================
 
-const light = new THREE.DirectionalLight(0xffffff,2);
-light.position.set(5,12,8);
+scene.add(
+  new THREE.HemisphereLight(
+    0xffffff,
+    0x555577,
+    2
+  )
+);
+
+const light = new THREE.DirectionalLight(
+  0xffffff,
+  2
+);
+
+light.position.set(5, 12, 8);
 scene.add(light);
 
-// Machine floor
+// =================================
+// 3. MACHINE FLOOR
+// =================================
+
 const floor = new THREE.Mesh(
-  new THREE.BoxGeometry(8,.5,8),
-  new THREE.MeshStandardMaterial({color:0x475569})
+  new THREE.BoxGeometry(8, .5, 8),
+  new THREE.MeshStandardMaterial({
+    color: 0x475569
+  })
 );
+
 floor.position.y = 0;
 scene.add(floor);
 
-// Machine frame
+// =================================
+// 4. MACHINE FRAME
+// =================================
+
 const frameMaterial = new THREE.MeshStandardMaterial({
-  color:0x8b5cf6, metalness:.5, roughness:.3
+  color: 0x8b5cf6,
+  metalness: .5,
+  roughness: .3
 });
 
-function beam(x,y,z,sx,sy,sz) {
+function beam(x, y, z, sx, sy, sz) {
+
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(sx,sy,sz),frameMaterial
+    new THREE.BoxGeometry(sx, sy, sz),
+    frameMaterial
   );
-  mesh.position.set(x,y,z);
+
+  mesh.position.set(x, y, z);
   scene.add(mesh);
 }
 
-beam(0,7,-4,8,.4,.4);
-beam(0,7,4,8,.4,.4);
-beam(-4,7,0,.4,.4,8);
-beam(4,7,0,.4,.4,8);
+beam(0, 7, -4, 8, .4, .4);
+beam(0, 7, 4, 8, .4, .4);
+beam(-4, 7, 0, .4, .4, 8);
+beam(4, 7, 0, .4, .4, 8);
 
-for (const x of [-4,4]) {
-  for (const z of [-4,4]) {
-    beam(x,3.5,z,.35,7,.35);
+for (const x of [-4, 4]) {
+
+  for (const z of [-4, 4]) {
+
+    beam(x, 3.5, z, .35, 7, .35);
+
   }
 }
 
-// Transparent glass walls
+// =================================
+// 5. GLASS WALLS
+// =================================
+
 const glassMaterial = new THREE.MeshStandardMaterial({
-  color:0x93c5fd,
-  transparent:true,
-  opacity:.12,
-  roughness:.1,
-  side:THREE.DoubleSide
+  color: 0x93c5fd,
+  transparent: true,
+  opacity: .12,
+  roughness: .1,
+  side: THREE.DoubleSide
 });
 
-function glass(x,y,z,sx,sy,sz) {
+function glass(x, y, z, sx, sy, sz) {
+
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(sx,sy,sz),glassMaterial
+    new THREE.BoxGeometry(sx, sy, sz),
+    glassMaterial
   );
-  mesh.position.set(x,y,z);
+
+  mesh.position.set(x, y, z);
   scene.add(mesh);
 }
 
-glass(0,3.5,-4,8,7,.05);
-glass(-4,3.5,0,.05,7,8);
-glass(4,3.5,0,.05,7,8);
+glass(0, 3.5, -4, 8, 7, .05);
+glass(-4, 3.5, 0, .05, 7, 8);
+glass(4, 3.5, 0, .05, 7, 8);
 
-// Prizes
+// =================================
+// 6. PRIZES
+// =================================
+
 const prizeColors = [
-  0xff6b9d,0x38bdf8,0xfacc15,
-  0xa78bfa,0x4ade80,0xfb923c,
-  0xf472b6,0x22d3ee
+  0xff6b9d,
+  0x38bdf8,
+  0xfacc15,
+  0xa78bfa,
+  0x4ade80,
+  0xfb923c,
+  0xf472b6,
+  0x22d3ee
 ];
 
 const prizeNames = [
-  "Pink Bunny","Blue Bear","Golden Star",
-  "Purple Kitty","Green Dino","Orange Puppy",
-  "Pink Unicorn","Blue Monster"
+  "Pink Bunny",
+  "Blue Bear",
+  "Golden Star",
+  "Purple Kitty",
+  "Green Dino",
+  "Orange Puppy",
+  "Pink Unicorn",
+  "Blue Monster"
 ];
 
 const prizes = [];
 
-for (let i=0;i<prizeColors.length;i++) {
+for (let i = 0; i < prizeColors.length; i++) {
+
   const material = new THREE.MeshStandardMaterial({
-    color:prizeColors[i],
-    roughness:.6
+    color: prizeColors[i],
+    roughness: .6
   });
 
   const prize = new THREE.Mesh(
-    new THREE.SphereGeometry(.48,24,20),material
+    new THREE.SphereGeometry(.48, 24, 20),
+    material
   );
 
   prize.position.set(
-    -2.7+(i%4)*1.8,
+    -2.7 + (i % 4) * 1.8,
     .85,
-    -2.4+Math.floor(i/4)*3.2
+    -2.4 + Math.floor(i / 4) * 3.2
   );
 
   scene.add(prize);
+
+  // Attach eyes directly to the prize
+
+  for (const x of [-.16, .16]) {
+
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(.055, 12, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0x111111
+      })
+    );
+
+    eye.position.set(x, .1, -.42);
+    prize.add(eye);
+  }
+
   prizes.push(prize);
 }
 
-// Prize eyes attached to each prize
-prizes.forEach(prize => {
-  for (const x of [-.16,.16]) {
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(.055,12,12),
-      new THREE.MeshBasicMaterial({color:0x111111})
-    );
+// =================================
+// 7. CLAW MECHANISM
+// =================================
 
-    eye.position.set(x,.1,-.42);
-    prize.add(eye);
-  }
-});
-
-// Claw mechanism
 const clawGroup = new THREE.Group();
+
 scene.add(clawGroup);
 
 const clawMaterial = new THREE.MeshStandardMaterial({
-  color:0xe2e8f0,metalness:.8,roughness:.2
+  color: 0xe2e8f0,
+  metalness: .8,
+  roughness: .2
 });
 
 const cable = new THREE.Mesh(
-  new THREE.CylinderGeometry(.035,.035,1,12),
+  new THREE.CylinderGeometry(
+    .035, .035, 1, 12
+  ),
   clawMaterial
 );
+
 clawGroup.add(cable);
 
 const clawHead = new THREE.Mesh(
-  new THREE.CylinderGeometry(.4,.3,.35,24),
-  new THREE.MeshStandardMaterial({color:0xfbbf24,metalness:.6})
+  new THREE.CylinderGeometry(
+    .4, .3, .35, 24
+  ),
+  new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    metalness: .6
+  })
 );
+
 clawGroup.add(clawHead);
 
 const fingers = [];
 
-for(let i=0;i<3;i++) {
+for (let i = 0; i < 3; i++) {
+
   const finger = new THREE.Mesh(
-    new THREE.CylinderGeometry(.07,.11,1,12),
+    new THREE.CylinderGeometry(
+      .07, .11, 1, 12
+    ),
     clawMaterial
   );
 
@@ -281,187 +395,352 @@ for(let i=0;i<3;i++) {
   fingers.push(finger);
 }
 
-let clawX=0;
-let clawZ=0;
-let clawY=6;
-let phase="ready";
-let carried=null;
-let score=0;
-let prizeCount=0;
-let playerName="Player";
+// =================================
+// 8. GAME VARIABLES
+// =================================
 
-let timeLeft=15;
-let gameStarted=false;
-let gameOver=false;
-  let gameEndTime=0;
+let clawX = 0;
+let clawZ = 0;
+let clawY = 6;
+
+let phase = "ready";
+let carried = null;
+
+let score = 0;
+let playerName = "Player";
+
+let timeLeft = 15;
+let gameStarted = false;
+let gameOver = false;
+let gameEndTime = 0;
+
+// =================================
+// 9. UPDATE CLAW POSITION
+// =================================
 
 function updateClaw() {
-  clawGroup.position.set(clawX,clawY,clawZ);
 
-  cable.position.y=.65;
-  cable.scale.y=Math.max(.1,clawY-1);
+  clawGroup.position.set(
+    clawX,
+    clawY,
+    clawZ
+  );
 
-  clawHead.position.y=0;
+  cable.position.y = .65;
 
-  fingers.forEach((finger,i)=>{
-    const angle=i*Math.PI*2/3;
+  cable.scale.y = Math.max(
+    .1,
+    clawY - 1
+  );
+
+  clawHead.position.y = 0;
+
+  fingers.forEach((finger, i) => {
+
+    const angle = i * Math.PI * 2 / 3;
+
     finger.position.set(
-      Math.cos(angle)*.3,
+      Math.cos(angle) * .3,
       -.55,
-      Math.sin(angle)*.3
+      Math.sin(angle) * .3
     );
-    finger.rotation.z=Math.cos(angle)*.25;
-    finger.rotation.x=Math.sin(angle)*.25;
+
+    finger.rotation.z =
+      Math.cos(angle) * .25;
+
+    finger.rotation.x =
+      Math.sin(angle) * .25;
+
   });
 }
 
 updateClaw();
 
-// Movement controls
-document.querySelectorAll("[data-move]").forEach(button=>{
-  button.addEventListener("click",()=>{
-    if(phase!=="ready") return;
+// =================================
+// 10. MOVEMENT CONTROLS
+// =================================
 
-    const direction=button.dataset.move;
-    const step=.65;
+document.querySelectorAll("[data-move]")
+.forEach(button => {
 
-    if(direction==="left") clawX-=step;
-    if(direction==="right") clawX+=step;
-    if(direction==="up") clawZ-=step;
-    if(direction==="down") clawZ+=step;
+  button.addEventListener("click", () => {
 
-    clawX=THREE.MathUtils.clamp(clawX,-3.3,3.3);
-    clawZ=THREE.MathUtils.clamp(clawZ,-3.3,3.3);
+    if (!gameStarted || gameOver) return;
+
+    if (phase !== "ready") return;
+
+    const direction = button.dataset.move;
+    const step = .65;
+
+    if (direction === "left") clawX -= step;
+    if (direction === "right") clawX += step;
+    if (direction === "up") clawZ -= step;
+    if (direction === "down") clawZ += step;
+
+    clawX = THREE.MathUtils.clamp(
+      clawX, -3.3, 3.3
+    );
+
+    clawZ = THREE.MathUtils.clamp(
+      clawZ, -3.3, 3.3
+    );
 
     updateClaw();
+
   });
+
 });
 
-// Drop and grab sequence
-document.getElementById("drop").addEventListener("click",()=>{
-  if(phase!=="ready") return;
+// =================================
+// 11. DROP BUTTON
+// =================================
 
-  phase="lowering";
-  document.getElementById("message").textContent="Claw descending...";
+document.getElementById("drop")
+.addEventListener("click", () => {
+
+  if (!gameStarted || gameOver) return;
+
+  if (phase !== "ready") return;
+
+  phase = "lowering";
+
+  document.getElementById("message").textContent =
+    "Claw descending...";
+
 });
 
+// =================================
+// 12. ANIMATION CLOCK
+// =================================
 
-  
+const clawClock = new THREE.Clock();
+
+// =================================
+// 13. MAIN GAME ANIMATION
+// =================================
+
 function animate() {
-  requestAnimationFrame(animate);
-  if (gameStarted && !gameOver) {
 
-  timeLeft = Math.max(
-    0,
-    (gameEndTime - performance.now()) / 1000
+  requestAnimationFrame(animate);
+
+  // Actual elapsed frame time
+
+  const dt = Math.min(
+    clawClock.getDelta(),
+    .05
   );
 
-  document.getElementById("timer").textContent =
-    Math.ceil(timeLeft);
+  // -------------------------------
+  // COUNTDOWN
+  // -------------------------------
 
-  if (timeLeft <= 0) {
-    gameOver = true;
-    phase = "over";
+  if (gameStarted && !gameOver) {
 
-    document.getElementById("timer").textContent = 0;
+    timeLeft = Math.max(
+      0,
+      (gameEndTime - performance.now()) / 1000
+    );
 
-    document.getElementById("message").textContent =
-      "⏰ TIME UP! Final score: " + score +
-      " prizes collected!";
+    document.getElementById("timer").textContent =
+      Math.ceil(timeLeft);
+
+    if (timeLeft <= 0) {
+
+      gameOver = true;
+      phase = "over";
+
+      document.getElementById("timer").textContent = 0;
+
+      document.getElementById("message").textContent =
+        "⏰ TIME UP! Final score: " +
+        score + " prizes collected!";
+
+    }
   }
-}
- 
 
-  if(!gameOver && phase==="lowering") {
-    clawY-=.045;
+  // -------------------------------
+  // CLAW DESCENDING
+  // -------------------------------
 
-    if(clawY<=1.7) {
-      clawY=1.7;
+  if (!gameOver && phase === "lowering") {
 
-      let nearest=null;
-      let nearestDistance=1.15;
+    clawY -= 2.7 * dt;
 
-      prizes.forEach(prize=>{
-        if(!prize.visible) return;
+    if (clawY <= 1.7) {
 
-        const distance=Math.hypot(
-          prize.position.x-clawX,
-          prize.position.z-clawZ
+      clawY = 1.7;
+
+      let nearest = null;
+      let nearestDistance = 1.15;
+
+      // Find nearest available prize
+
+      prizes.forEach(prize => {
+
+        if (!prize.visible) return;
+
+        const distance = Math.hypot(
+          prize.position.x - clawX,
+          prize.position.z - clawZ
         );
 
-        if(distance<nearestDistance) {
-          nearestDistance=distance;
-          nearest=prize;
+        if (distance < nearestDistance) {
+
+          nearestDistance = distance;
+          nearest = prize;
+
         }
+
       });
 
-      if(nearest) {
-        carried=nearest;
-        carried.visible=false;
+      // Capture prize
+
+      if (nearest) {
+
+        carried = nearest;
+
+        carried.visible = false;
+
         score++;
-        prizeCount++;
 
-      document.getElementById("score").textContent=score;
+        document.getElementById("score").textContent =
+          score;
 
-      document.getElementById("message").textContent=
-        "🎉 Prize captured! +1 point";
+        document.getElementById("message").textContent =
+          "🎉 Prize captured! +1 point";
+
       } else {
-        document.getElementById("message").textContent=
+
+        document.getElementById("message").textContent =
           "Oh no! Try another position!";
+
       }
 
-      phase="lifting";
+      phase = "lifting";
+
     }
   }
 
-if(phase==="lifting") {
-    clawY+=.06;
+  // -------------------------------
+  // CLAW LIFTING
+  // -------------------------------
 
-    if(clawY>=6) {
-      clawY=6;
+  if (phase === "lifting") {
 
-      if(carried) {
+    clawY += 3.6 * dt;
+
+    if (clawY >= 6) {
+
+      clawY = 6;
+
+      // Permanently remove captured prize
+
+      if (carried) {
+
         scene.remove(carried);
-        carried=null;
+
+        carried = null;
+
       }
 
-      phase="ready";
-      document.getElementById("message").textContent=
-        "Ready for your next attempt!";
+      if (!gameOver) {
+
+        phase = "ready";
+
+        document.getElementById("message").textContent =
+          "Ready for your next attempt!";
+
+      }
+
     }
   }
+
+  // -------------------------------
+  // UPDATE AND RENDER
+  // -------------------------------
 
   updateClaw();
 
-  renderer.render(scene,camera);
+  renderer.render(scene, camera);
+
 }
 
-document.getElementById("start").addEventListener("click",()=>{
-  const name=document.getElementById("playerName").value.trim();
+// =================================
+// 14. START GAME
+// =================================
 
-  if(!name) {
+document.getElementById("start")
+.addEventListener("click", () => {
+
+  const name = document
+    .getElementById("playerName")
+    .value.trim();
+
+  if (!name) {
+
     alert("Please enter your name!");
+
     return;
   }
 
-  playerName=name;
-  document.getElementById("player").textContent=name;
-  document.getElementById("playerSetup").style.display="none";
-gameStarted=true;
-timeLeft=15;
-gameEndTime=performance.now()+15000;
+  playerName = name;
 
-  document.getElementById("timer").textContent=15;
+  document.getElementById("player").textContent =
+    playerName;
+
+  document.getElementById("playerSetup").style.display =
+    "none";
+
+  score = 0;
+  timeLeft = 15;
+
+  gameStarted = true;
+  gameOver = false;
+
+  clawX = 0;
+  clawZ = 0;
+  clawY = 6;
+
+  phase = "ready";
+  carried = null;
+
+  document.getElementById("score").textContent = 0;
+  document.getElementById("timer").textContent = 15;
+
+  document.getElementById("message").textContent =
+    "Move the claw and catch a prize!";
+
+  gameEndTime = performance.now() + 15000;
+
+  updateClaw();
+
 });
 
-window.addEventListener("resize",()=>{
-  camera.aspect=window.innerWidth/window.innerHeight;
+// =================================
+// 15. WINDOW RESIZE
+// =================================
+
+window.addEventListener("resize", () => {
+
+  camera.aspect =
+    window.innerWidth / window.innerHeight;
+
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth,window.innerHeight);
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+
 });
+
+// =================================
+// 16. START ANIMATION
+// =================================
 
 animate();
+
 </script>
+
 </body>
 </html>
-
