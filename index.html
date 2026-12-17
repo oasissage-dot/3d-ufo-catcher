@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,18 +14,30 @@ body {
   font-family: Arial, sans-serif;
 }
 
-#hud {
+#hud, #leaderboard {
   position: absolute;
   top: 12px;
-  left: 12px;
   z-index: 5;
-  background: rgba(0,0,0,.8);
+  background: rgba(0,0,0,.85);
   padding: 14px;
   border-radius: 12px;
 }
 
-#hud h2 {
-  margin: 0 0 10px;
+#hud { left: 12px; }
+
+#leaderboard {
+  right: 12px;
+  width: 220px;
+  box-sizing: border-box;
+}
+
+#hud h2, #leaderboard h3 {
+  margin-top: 0;
+}
+
+#leaderboard li {
+  padding: 4px 0;
+  font-size: 13px;
 }
 
 #controls {
@@ -50,9 +61,7 @@ button {
   cursor: pointer;
 }
 
-button:active {
-  background: #4c1d95;
-}
+button:active { background: #4c1d95; }
 
 button:disabled {
   opacity: .45;
@@ -67,6 +76,7 @@ button:disabled {
 #message {
   color: #fde047;
   font-weight: bold;
+  max-width: 240px;
 }
 
 #playerSetup {
@@ -95,6 +105,25 @@ button:disabled {
   font-size: 16px;
 }
 
+@media(max-width:600px) {
+  #leaderboard {
+    top: auto;
+    bottom: 175px;
+    right: 8px;
+    width: 175px;
+    padding: 9px;
+  }
+
+  #hud {
+    padding: 9px;
+    left: 8px;
+    top: 8px;
+  }
+
+  #leaderboard li {
+    font-size: 11px;
+  }
+}
 </style>
 </head>
 
@@ -104,45 +133,42 @@ button:disabled {
   <div id="setupBox">
     <h1>🛸 UFO Catcher</h1>
     <p>Enter your player name</p>
-
-    <input
-      id="playerName"
-      placeholder="Your name"
-      maxlength="20"
-    >
-
+    <input id="playerName" placeholder="Your name" maxlength="20">
     <br><br>
-
     <button id="start">START GAME</button>
   </div>
 </div>
 
 <div id="hud">
   <h2>🛸 UFO Catcher</h2>
-
   <div>Player: <span id="player">Player</span></div>
   <div>⏱ Time: <span id="timer">15</span>s</div>
   <div>🏆 Score: <span id="score">0</span></div>
-
   <p id="message">Move the claw and catch a prize!</p>
 </div>
 
-<div id="controls">
+<div id="leaderboard">
+  <h3>🏆 Hall of Fame</h3>
+  <ol id="leaderboardList">
+    <li>Loading scores...</li>
+  </ol>
+  <p id="leaderboardStatus" style="font-size:11px;color:#aaa;">
+    Connecting to Supabase...
+  </p>
+</div>
 
+<div id="controls">
   <div>
     <button data-move="up">▲</button>
   </div>
-
   <div>
     <button data-move="left">◀</button>
     <button id="drop">⬇ DROP</button>
     <button data-move="right">▶</button>
   </div>
-
   <div>
     <button data-move="down">▼</button>
   </div>
-
 </div>
 
 <script type="module">
@@ -151,7 +177,135 @@ import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 // =================================
-// 1. SCENE AND CAMERA
+// 1. SUPABASE CONNECTION
+// =================================
+
+// Insert your existing Supabase details here.
+
+const SUPABASE_URL = "https://fqhflhtpvoooartintsf.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_ZdDldrP-H9J-MViPJXbghw_PCgxN6si";
+
+// =================================
+// 2. SUPABASE SCORE FUNCTIONS
+// =================================
+
+async function loadUfoLeaderboard() {
+
+  const list = document.getElementById("leaderboardList");
+  const status = document.getElementById("leaderboardStatus");
+
+  try {
+
+    const response = await fetch(
+      SUPABASE_URL +
+      "/rest/v1/ufo_scores?select=player_name,score,created_at&order=score.desc,created_at.asc&limit=10",
+      {
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": "Bearer " + SUPABASE_KEY
+        }
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+
+    const scores = await response.json();
+
+    list.innerHTML = "";
+
+    if (scores.length === 0) {
+      list.textContent = "No scores yet!";
+    } else {
+
+      scores.forEach((entry, index) => {
+
+        const item = document.createElement("li");
+
+        item.textContent =
+          entry.player_name + " — " +
+          entry.score + " prizes";
+
+        list.appendChild(item);
+
+      });
+
+    }
+
+    status.textContent = "Live leaderboard";
+
+  } catch (error) {
+
+    console.error("Leaderboard error:", error);
+
+    status.textContent = "Unable to load scores.";
+
+  }
+}
+
+// Save a player's final score
+
+let scoreSaved = false;
+
+async function saveUfoScore() {
+
+  if (scoreSaved) return;
+
+  scoreSaved = true;
+
+  const message = document.getElementById("message");
+
+  message.textContent = "Saving your score...";
+
+  try {
+
+    const response = await fetch(
+      SUPABASE_URL + "/rest/v1/ufo_scores",
+      {
+        method: "POST",
+
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": "Bearer " + SUPABASE_KEY,
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+
+        body: JSON.stringify({
+          player_name: playerName,
+          score: score
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+
+    message.textContent =
+      "🎉 Score saved! Final score: " + score;
+
+    console.log("UFO score saved successfully!");
+
+    await loadUfoLeaderboard();
+
+  } catch (error) {
+
+    console.error("Error saving UFO score:", error);
+
+    message.textContent =
+      "Score could not be saved. Please try again.";
+
+    scoreSaved = false;
+
+  }
+
+}
+
+// =================================
+// 3. SCENE AND CAMERA
 // =================================
 
 const scene = new THREE.Scene();
@@ -184,7 +338,7 @@ renderer.setPixelRatio(
 document.body.appendChild(renderer.domElement);
 
 // =================================
-// 2. LIGHTING
+// 4. LIGHTING
 // =================================
 
 scene.add(
@@ -204,7 +358,7 @@ light.position.set(5, 12, 8);
 scene.add(light);
 
 // =================================
-// 3. MACHINE FLOOR
+// 5. MACHINE FLOOR
 // =================================
 
 const floor = new THREE.Mesh(
@@ -218,7 +372,7 @@ floor.position.y = 0;
 scene.add(floor);
 
 // =================================
-// 4. MACHINE FRAME
+// 6. MACHINE FRAME
 // =================================
 
 const frameMaterial = new THREE.MeshStandardMaterial({
@@ -244,16 +398,13 @@ beam(-4, 7, 0, .4, .4, 8);
 beam(4, 7, 0, .4, .4, 8);
 
 for (const x of [-4, 4]) {
-
   for (const z of [-4, 4]) {
-
     beam(x, 3.5, z, .35, 7, .35);
-
   }
 }
 
 // =================================
-// 5. GLASS WALLS
+// 7. GLASS WALLS
 // =================================
 
 const glassMaterial = new THREE.MeshStandardMaterial({
@@ -280,7 +431,7 @@ glass(-4, 3.5, 0, .05, 7, 8);
 glass(4, 3.5, 0, .05, 7, 8);
 
 // =================================
-// 6. PRIZES
+// 8. PRIZES
 // =================================
 
 const prizeColors = [
@@ -327,8 +478,6 @@ for (let i = 0; i < prizeColors.length; i++) {
 
   scene.add(prize);
 
-  // Attach eyes directly to the prize
-
   for (const x of [-.16, .16]) {
 
     const eye = new THREE.Mesh(
@@ -340,13 +489,15 @@ for (let i = 0; i < prizeColors.length; i++) {
 
     eye.position.set(x, .1, -.42);
     prize.add(eye);
+
   }
 
   prizes.push(prize);
+
 }
 
 // =================================
-// 7. CLAW MECHANISM
+// 9. CLAW MECHANISM
 // =================================
 
 const clawGroup = new THREE.Group();
@@ -393,10 +544,11 @@ for (let i = 0; i < 3; i++) {
 
   clawGroup.add(finger);
   fingers.push(finger);
+
 }
 
 // =================================
-// 8. GAME VARIABLES
+// 10. GAME VARIABLES
 // =================================
 
 let clawX = 0;
@@ -415,7 +567,7 @@ let gameOver = false;
 let gameEndTime = 0;
 
 // =================================
-// 9. UPDATE CLAW POSITION
+// 11. UPDATE CLAW
 // =================================
 
 function updateClaw() {
@@ -452,12 +604,13 @@ function updateClaw() {
       Math.sin(angle) * .25;
 
   });
+
 }
 
 updateClaw();
 
 // =================================
-// 10. MOVEMENT CONTROLS
+// 12. MOVEMENT CONTROLS
 // =================================
 
 document.querySelectorAll("[data-move]")
@@ -466,7 +619,6 @@ document.querySelectorAll("[data-move]")
   button.addEventListener("click", () => {
 
     if (!gameStarted || gameOver) return;
-
     if (phase !== "ready") return;
 
     const direction = button.dataset.move;
@@ -492,14 +644,13 @@ document.querySelectorAll("[data-move]")
 });
 
 // =================================
-// 11. DROP BUTTON
+// 13. DROP BUTTON
 // =================================
 
 document.getElementById("drop")
 .addEventListener("click", () => {
 
   if (!gameStarted || gameOver) return;
-
   if (phase !== "ready") return;
 
   phase = "lowering";
@@ -510,29 +661,25 @@ document.getElementById("drop")
 });
 
 // =================================
-// 12. ANIMATION CLOCK
+// 14. ANIMATION CLOCK
 // =================================
 
 const clawClock = new THREE.Clock();
 
 // =================================
-// 13. MAIN GAME ANIMATION
+// 15. MAIN GAME ANIMATION
 // =================================
 
 function animate() {
 
   requestAnimationFrame(animate);
 
-  // Actual elapsed frame time
-
   const dt = Math.min(
     clawClock.getDelta(),
     .05
   );
 
-  // -------------------------------
   // COUNTDOWN
-  // -------------------------------
 
   if (gameStarted && !gameOver) {
 
@@ -552,15 +699,17 @@ function animate() {
       document.getElementById("timer").textContent = 0;
 
       document.getElementById("message").textContent =
-        "⏰ TIME UP! Final score: " +
-        score + " prizes collected!";
+        "⏰ TIME UP! Saving your score...";
+
+      // SAVE SCORE ONCE
+
+      saveUfoScore();
 
     }
+
   }
 
-  // -------------------------------
   // CLAW DESCENDING
-  // -------------------------------
 
   if (!gameOver && phase === "lowering") {
 
@@ -572,8 +721,6 @@ function animate() {
 
       let nearest = null;
       let nearestDistance = 1.15;
-
-      // Find nearest available prize
 
       prizes.forEach(prize => {
 
@@ -593,12 +740,9 @@ function animate() {
 
       });
 
-      // Capture prize
-
       if (nearest) {
 
         carried = nearest;
-
         carried.visible = false;
 
         score++;
@@ -619,11 +763,10 @@ function animate() {
       phase = "lifting";
 
     }
+
   }
 
-  // -------------------------------
   // CLAW LIFTING
-  // -------------------------------
 
   if (phase === "lifting") {
 
@@ -633,12 +776,9 @@ function animate() {
 
       clawY = 6;
 
-      // Permanently remove captured prize
-
       if (carried) {
 
         scene.remove(carried);
-
         carried = null;
 
       }
@@ -653,11 +793,8 @@ function animate() {
       }
 
     }
-  }
 
-  // -------------------------------
-  // UPDATE AND RENDER
-  // -------------------------------
+  }
 
   updateClaw();
 
@@ -666,7 +803,7 @@ function animate() {
 }
 
 // =================================
-// 14. START GAME
+// 16. START GAME
 // =================================
 
 document.getElementById("start")
@@ -677,9 +814,7 @@ document.getElementById("start")
     .value.trim();
 
   if (!name) {
-
     alert("Please enter your name!");
-
     return;
   }
 
@@ -694,6 +829,7 @@ document.getElementById("start")
   score = 0;
   timeLeft = 15;
 
+  scoreSaved = false;
   gameStarted = true;
   gameOver = false;
 
@@ -717,7 +853,7 @@ document.getElementById("start")
 });
 
 // =================================
-// 15. WINDOW RESIZE
+// 17. WINDOW RESIZE
 // =================================
 
 window.addEventListener("resize", () => {
@@ -735,8 +871,10 @@ window.addEventListener("resize", () => {
 });
 
 // =================================
-// 16. START ANIMATION
+// 18. LOAD LEADERBOARD AND START
 // =================================
+
+loadUfoLeaderboard();
 
 animate();
 
