@@ -105,8 +105,8 @@ button:active {
 <div id="hud">
   <h2>🛸 UFO Catcher</h2>
   <div>Player: <span id="player">Player</span></div>
-  <div>⭐ Score: <span id="score">0</span></div>
-  <div>🎁 Prizes: <span id="prizes">0</span></div>
+  <div>⏱ Time: <span id="timer">15</span>s</div>
+  <div>🏆 Score: <span id="score">0</span></div>
   <p id="message">Move the claw and catch a prize!</p>
 </div>
 
@@ -293,6 +293,10 @@ let score=0;
 let prizeCount=0;
 let playerName="Player";
 
+let timeLeft=15;
+let gameStarted=false;
+let gameOver=false;
+
 function updateClaw() {
   clawGroup.position.set(clawX,clawY,clawZ);
 
@@ -345,6 +349,24 @@ document.getElementById("drop").addEventListener("click",()=>{
 
 function animate() {
   requestAnimationFrame(animate);
+  if (gameStarted && !gameOver) {
+    timeLeft -= 1/60;
+
+    document.getElementById("timer").textContent =
+      Math.max(0, Math.ceil(timeLeft));
+
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      gameOver = true;
+      phase = "over";
+
+      document.getElementById("timer").textContent = 0;
+
+      document.getElementById("message").textContent =
+        "⏰ TIME UP! Final score: " + score +
+        " prizes collected!";
+    }
+  }
 
   if(phase==="lowering") {
     clawY-=.045;
@@ -372,8 +394,10 @@ function animate() {
       if(nearest) {
         carried=nearest;
         carried.visible=false;
-        score+=100;
+        score++;
         prizeCount++;
+
+        document.getElementById("score").textContent=score;
 
         document.getElementById("score").textContent=score;
         document.getElementById("prizes").textContent=prizeCount;
@@ -422,6 +446,10 @@ document.getElementById("start").addEventListener("click",()=>{
   playerName=name;
   document.getElementById("player").textContent=name;
   document.getElementById("playerSetup").style.display="none";
+  gameStarted=true;
+  timeLeft=15;
+
+  document.getElementById("timer").textContent=15;
 });
 
 window.addEventListener("resize",()=>{
