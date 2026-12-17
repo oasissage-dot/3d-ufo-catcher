@@ -561,7 +561,7 @@ let carried = null;
 let score = 0;
 let playerName = "Player";
 
-let timeLeft = 15;
+let timeLeft = 25;
 let gameStarted = false;
 let gameOver = false;
 let gameEndTime = 0;
@@ -841,12 +841,12 @@ document.getElementById("start")
   carried = null;
 
   document.getElementById("score").textContent = 0;
-  document.getElementById("timer").textContent = 15;
+  document.getElementById("timer").textContent = 25;
 
   document.getElementById("message").textContent =
     "Move the claw and catch a prize!";
 
-  gameEndTime = performance.now() + 15000;
+  gameEndTime = performance.now() + 25000;
 
   updateClaw();
 
