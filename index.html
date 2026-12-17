@@ -236,19 +236,16 @@ for (let i=0;i<prizeColors.length;i++) {
   prizes.push(prize);
 }
 
-// Prize eyes
+// Prize eyes attached to each prize
 prizes.forEach(prize => {
   for (const x of [-.16,.16]) {
     const eye = new THREE.Mesh(
       new THREE.SphereGeometry(.055,12,12),
       new THREE.MeshBasicMaterial({color:0x111111})
     );
-    eye.position.set(
-      prize.position.x+x,
-      prize.position.y+.1,
-      prize.position.z-.42
-    );
-    scene.add(eye);
+
+    eye.position.set(x,.1,-.42);
+    prize.add(eye);
   }
 });
 
@@ -296,6 +293,7 @@ let playerName="Player";
 let timeLeft=15;
 let gameStarted=false;
 let gameOver=false;
+  let gameEndTime=0;
 
 function updateClaw() {
   clawGroup.position.set(clawX,clawY,clawZ);
@@ -347,10 +345,33 @@ document.getElementById("drop").addEventListener("click",()=>{
   document.getElementById("message").textContent="Claw descending...";
 });
 
+
+  
 function animate() {
   requestAnimationFrame(animate);
   if (gameStarted && !gameOver) {
-    timeLeft -= 1/60;
+
+  timeLeft = Math.max(
+    0,
+    (gameEndTime - performance.now()) / 1000
+  );
+
+  document.getElementById("timer").textContent =
+    Math.ceil(timeLeft);
+
+  if (timeLeft <= 0) {
+    gameOver = true;
+    phase = "over";
+
+    document.getElementById("timer").textContent = 0;
+
+    document.getElementById("message").textContent =
+      "⏰ TIME UP! Final score: " + score +
+      " prizes collected!";
+  }
+}
+  if (gameStarted && !gameOver) {
+    timeLeft -= dt;
 
     document.getElementById("timer").textContent =
       Math.max(0, Math.ceil(timeLeft));
@@ -368,7 +389,7 @@ function animate() {
     }
   }
 
-  if(phase==="lowering") {
+  if(!gameOver && phase==="lowering") {
     clawY-=.045;
 
     if(clawY<=1.7) {
@@ -397,12 +418,10 @@ function animate() {
         score++;
         prizeCount++;
 
-        document.getElementById("score").textContent=score;
+      document.getElementById("score").textContent=score;
 
-        document.getElementById("score").textContent=score;
-        document.getElementById("prizes").textContent=prizeCount;
-        document.getElementById("message").textContent=
-          "🎉 Prize captured! +100 points";
+      document.getElementById("message").textContent=
+        "🎉 Prize captured! +1 point";
       } else {
         document.getElementById("message").textContent=
           "Oh no! Try another position!";
@@ -412,15 +431,14 @@ function animate() {
     }
   }
 
-  if(phase==="lifting") {
+if(phase==="lifting") {
     clawY+=.06;
 
     if(clawY>=6) {
       clawY=6;
 
       if(carried) {
-        carried.position.set(-3,1.2,3.5);
-        carried.visible=true;
+        scene.remove(carried);
         carried=null;
       }
 
@@ -446,8 +464,9 @@ document.getElementById("start").addEventListener("click",()=>{
   playerName=name;
   document.getElementById("player").textContent=name;
   document.getElementById("playerSetup").style.display="none";
-  gameStarted=true;
-  timeLeft=15;
+gameStarted=true;
+timeLeft=15;
+gameEndTime=performance.now()+15000;
 
   document.getElementById("timer").textContent=15;
 });
